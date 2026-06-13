@@ -12,7 +12,8 @@ module.exports = {
   ],
   serverMiddleware: {
     '/api/echo': '~/api/echo',
-    '/api/cookie': '~/api/cookie'
+    '/api/cookie': '~/api/cookie',
+    '/api/session': '~/api/session'
   },
   axios: {
     prefix: '/api',

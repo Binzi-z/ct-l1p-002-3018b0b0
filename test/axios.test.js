@@ -94,6 +94,46 @@ const testSuite = () => {
 
     expect(result).toBe('gzip, deflate')
   })
+
+  test('ssr concurrent requests with different headers', async () => {
+    const html = (await axios.get(url('/concurrent'))).data
+    const sessionA = /id="session-a">([^<]*)</.exec(html)
+    const sessionB = /id="session-b">([^<]*)</.exec(html)
+
+    expect(sessionA[1]).toBe('userA')
+    expect(sessionB[1]).toBe('userB')
+  })
+
+  test('ssr concurrent cross-request header isolation', async () => {
+    // Fire two SSR requests concurrently that each set different headers
+    const makeReq = login => axios
+      .get(url('/ssr' + (login ? '?login' : '')))
+      .then(r => r.data)
+      .then(h => /session-([0-9]+)/.exec(h))
+      .then(m => (m && m[1] ? m[1] : null))
+
+    const [a, b, c, d] = await Promise.all([
+      makeReq(),
+      makeReq(true),
+      makeReq(),
+      makeReq(true)
+    ])
+
+    expect(a).toBeNull()
+    expect(b).not.toBeNull()
+    expect(c).toBeNull() // Must not leak from concurrent request b
+    expect(d).not.toBeNull()
+    expect(b).not.toBe(d)
+  })
+
+  test('cancel then retry', async () => {
+    const html = (await axios.get(url('/cancelRetry'))).data
+    const cancelled = /id="cancelled">([^<]*)</.exec(html)
+    const retrySession = /id="retry-session">([^<]*)</.exec(html)
+
+    expect(cancelled[1]).toBe('true')
+    expect(retrySession[1]).toBe('after-cancel')
+  })
 }
 
 describe('module', () => {
